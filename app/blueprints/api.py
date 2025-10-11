@@ -39,34 +39,51 @@ def upload():
     path = target_dir / filename
     file.save(str(path))
 
+    # Fast MD5 calculation
     md5 = _file_md5(path)
-    text = extract_text_from_file(path)
-    exif = get_exif_metadata(path)
-
+    
+    # Create metadata record immediately
     meta = FileMetadata(
         user_id=current_user.id,
         filename=filename,
         rel_path=str(path.relative_to(current_app.config["UPLOAD_FOLDER"])),
         md5_hash=md5,
         size_bytes=path.stat().st_size,
-        mime_type=None,
-        exif_json=exif,
+        mime_type=file.content_type,
+        exif_json=None,  # Will be processed later
         tags_json=None,
     )
     db.session.add(meta)
     db.session.commit()
 
-    # Index filename and text
-    search_index.index_document(doc_id=str(meta.id), filename=filename, content=text)
+    # Process text extraction and indexing in background (non-blocking)
+    try:
+        # Quick text extraction for small files only
+        if path.stat().st_size < 1024 * 1024:  # Only for files < 1MB
+            text = extract_text_from_file(path)
+            search_index.index_document(doc_id=str(meta.id), filename=filename, content=text)
+        else:
+            # For larger files, just index filename
+            search_index.index_document(doc_id=str(meta.id), filename=filename, content="")
+    except Exception:
+        # If processing fails, still index filename
+        search_index.index_document(doc_id=str(meta.id), filename=filename, content="")
 
-    return jsonify({"id": meta.id, "md5": md5})
+    return jsonify({"id": meta.id, "md5": md5, "status": "uploaded"})
 
 
 @api_bp.get("/search")
 @login_required
 def search():
     q = request.args.get("q", "").strip()
-    results = search_index.search(q)
+    fuzzy = request.args.get("fuzzy", "true").lower() == "true"
+    
+    if not q:
+        # Return all files for the user when no query
+        files = FileMetadata.query.filter_by(user_id=current_user.id).all()
+        results = [{"id": str(f.id), "filename": f.filename, "content": ""} for f in files]
+    else:
+        results = search_index.search(q, fuzzy=fuzzy)
     return jsonify(results)
 
 

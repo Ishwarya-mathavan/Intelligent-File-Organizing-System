@@ -50,8 +50,8 @@ def suggest_categories(text: str) -> List[str]:
             cats = [c.strip(" -\n\t").split(",")[0] for c in text_out.split("\n")]
             filtered = [c for c in cats if c in CANDIDATE_CATEGORIES]
             return filtered[:5] or ["Other"]
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"OpenAI API error: {e}")
 
     # Gemini fallback
     if Config.GEMINI_API_KEY and genai is not None:
@@ -67,22 +67,26 @@ def suggest_categories(text: str) -> List[str]:
             cats = [c.strip(" -\n\t").split(",")[0] for c in text_out.split("\n")]
             filtered = [c for c in cats if c in CANDIDATE_CATEGORIES]
             return filtered[:5] or ["Other"]
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"Gemini API error: {e}")
 
     # Heuristic fallback
     s = sample.lower()
     heur = []
-    if any(k in s for k in ["invoice", "receipt", "payment", "balance"]):
+    if any(k in s for k in ["invoice", "receipt", "payment", "balance", "bill", "statement"]):
         heur.append("Finance")
-    if any(k in s for k in ["passport", "visa", "itinerary", "flight"]):
+    if any(k in s for k in ["passport", "visa", "itinerary", "flight", "hotel", "travel"]):
         heur.append("Travel")
-    if any(k in s for k in ["assignment", "course", "grade", "lecture"]):
+    if any(k in s for k in ["assignment", "course", "grade", "lecture", "homework", "exam"]):
         heur.append("Education")
-    if any(k in s for k in ["doctor", "prescription", "medical", "lab"]):
+    if any(k in s for k in ["doctor", "prescription", "medical", "lab", "health", "medicine"]):
         heur.append("Health")
-    if any(k in s for k in ["contract", "agreement", "nda", "legal"]):
+    if any(k in s for k in ["contract", "agreement", "nda", "legal", "terms", "policy"]):
         heur.append("Legal")
+    if any(k in s for k in ["work", "job", "meeting", "project", "business"]):
+        heur.append("Work")
+    if any(k in s for k in ["photo", "image", "picture", "selfie", "family"]):
+        heur.append("Photos")
     if not heur:
         heur.append("Other")
     return heur[:5]

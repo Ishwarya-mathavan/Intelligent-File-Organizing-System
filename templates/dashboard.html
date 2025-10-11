@@ -73,13 +73,28 @@
     </nav>
 
     <main class="content flex-grow-1">
-      <!-- Search Bar -->
+      <!-- Enhanced Search Bar -->
       <div class="search-container mb-4">
         <div class="d-flex align-items-center">
-          <input type="text" id="searchInput" class="form-control me-2" placeholder="Search filenames and content...">
+          <div class="position-relative flex-grow-1 me-2">
+            <input type="text" id="searchInput" class="form-control" placeholder="Search filenames and content with fuzzy matching...">
+            <div id="searchSuggestions" class="search-suggestions" style="display: none;"></div>
+          </div>
           <button id="searchBtn" class="btn btn-primary">
             <i class="fa fa-search me-1"></i>Search
           </button>
+          <button id="selectAllBtn" class="btn btn-outline-secondary ms-2" style="display: none;">
+            <i class="fa fa-check-square me-1"></i>Select All
+          </button>
+          <button id="clearSelectionBtn" class="btn btn-outline-warning ms-2" style="display: none;">
+            <i class="fa fa-times me-1"></i>Clear Selection
+          </button>
+        </div>
+        <div class="mt-2">
+          <small class="text-muted">
+            <i class="fa fa-info-circle me-1"></i>
+            Try searching with typos - our fuzzy search will find similar matches!
+          </small>
         </div>
       </div>
 

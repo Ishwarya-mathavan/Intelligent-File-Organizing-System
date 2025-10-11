@@ -85,12 +85,20 @@ def convert_file(input_path: Path, out_format: str, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     base = input_path.stem
     out_path = out_dir / f"{base}.{out_format.lower()}"
-    if out_format.lower() == 'pdf':
-        return to_pdf(input_path, out_path)
-    if out_format.lower() == 'docx':
-        return to_docx(input_path, out_path)
-    if out_format.lower() == 'pptx':
-        return to_pptx(input_path, out_path)
-    if out_format.lower() == 'xlsx':
-        return to_xlsx(input_path, out_path)
-    raise ValueError('Unsupported format')
+    
+    try:
+        if out_format.lower() == 'pdf':
+            return to_pdf(input_path, out_path)
+        elif out_format.lower() == 'docx':
+            return to_docx(input_path, out_path)
+        elif out_format.lower() == 'pptx':
+            return to_pptx(input_path, out_path)
+        elif out_format.lower() == 'xlsx':
+            return to_xlsx(input_path, out_path)
+        else:
+            raise ValueError(f'Unsupported format: {out_format}')
+    except Exception as e:
+        # Clean up failed output file
+        if out_path.exists():
+            out_path.unlink()
+        raise Exception(f'Conversion failed: {str(e)}')

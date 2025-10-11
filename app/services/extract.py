@@ -38,14 +38,30 @@ def extract_text_from_pdf(path: Path) -> str:
 
 def extract_text_from_file(path: Path) -> str:
     suffix = path.suffix.lower()
+    
+    # Skip processing for very large files
+    if path.stat().st_size > 10 * 1024 * 1024:  # Skip files > 10MB
+        return ""
+    
     if suffix in {".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".gif"}:
-        return extract_text_from_image(path)
-    if suffix == ".pdf":
-        return extract_text_from_pdf(path)
-    try:
-        with open(path, "r", errors="ignore") as f:
-            return f.read()
-    except Exception:
+        # Only do OCR for small images
+        if path.stat().st_size < 2 * 1024 * 1024:  # Only for images < 2MB
+            return extract_text_from_image(path)
+        return ""
+    elif suffix == ".pdf":
+        # Only do PDF text extraction for small PDFs
+        if path.stat().st_size < 5 * 1024 * 1024:  # Only for PDFs < 5MB
+            return extract_text_from_pdf(path)
+        return ""
+    elif suffix in {".txt", ".md", ".csv", ".json", ".xml", ".html", ".css", ".js", ".py", ".java", ".cpp", ".c", ".h"}:
+        # Fast text file reading
+        try:
+            with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                content = f.read(50000)  # Limit to first 50KB for performance
+                return content
+        except Exception:
+            return ""
+    else:
         return ""
 
 
