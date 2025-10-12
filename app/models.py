@@ -45,3 +45,19 @@ class FileMetadata(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     user = db.relationship("User", backref=db.backref("files", lazy=True))
+
+
+class ConversionHistory(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    original_file_id = db.Column(db.Integer, db.ForeignKey("file_metadata.id"), nullable=True)  # Made nullable
+    original_filename = db.Column(db.String(255), nullable=False)
+    converted_filename = db.Column(db.String(255), nullable=False)
+    original_format = db.Column(db.String(20), nullable=False)
+    target_format = db.Column(db.String(20), nullable=False)
+    converted_file_path = db.Column(db.String(1024), nullable=False)
+    file_size = db.Column(db.Integer, nullable=False)
+    conversion_status = db.Column(db.String(20), default="completed")  # completed, failed, processing
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    user = db.relationship("User", backref=db.backref("conversions", lazy=True))
+    original_file = db.relationship("FileMetadata", backref=db.backref("conversions", lazy=True))

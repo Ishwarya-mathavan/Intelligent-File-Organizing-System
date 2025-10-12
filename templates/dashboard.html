@@ -95,6 +95,9 @@
             <i class="fa fa-info-circle me-1"></i>
             Try searching with typos - our fuzzy search will find similar matches!
           </small>
+          <button id="rebuildIndexBtn" class="btn btn-outline-info btn-sm ms-2">
+            <i class="fa fa-refresh me-1"></i>Rebuild Search Index
+          </button>
         </div>
       </div>
 
@@ -103,6 +106,11 @@
         <div class="d-flex justify-content-between align-items-center mb-4">
           <h4 class="mb-0"><i class="fa fa-upload me-2"></i>Upload Files</h4>
           <span class="badge bg-primary">{{ upload_count }} files uploaded</span>
+        </div>
+        
+        <div class="alert alert-info mb-3">
+          <i class="fa fa-info-circle me-2"></i>
+          <strong>How it works:</strong> Upload files here and they'll be automatically organized, indexed for search, and analyzed for duplicates and smart folder suggestions.
         </div>
         
         <div class="dropzone" id="dropzone">
@@ -130,10 +138,16 @@
       <div id="searchPanel" class="panel d-none">
         <div class="d-flex justify-content-between align-items-center mb-4">
           <h4 class="mb-0"><i class="fa fa-search me-2"></i>Search & Categorize</h4>
-          <button class="btn btn-outline-success btn-sm">
+          <button class="btn btn-outline-success btn-sm" onclick="autoCategorize()">
             <i class="fa fa-tags me-1"></i>Auto Categorize
           </button>
         </div>
+        
+        <div class="alert alert-info mb-3">
+          <i class="fa fa-info-circle me-2"></i>
+          <strong>How it works:</strong> Use the search bar above to find files by name or content. Our fuzzy search finds files even with typos! Each result shows file operations like preview, edit, share, and copy link.
+        </div>
+        
         <div id="searchResults" class="row g-3">
           <div class="col-12">
             <div class="alert alert-info">
@@ -148,15 +162,21 @@
       <div id="duplicatesPanel" class="panel d-none">
         <div class="d-flex justify-content-between align-items-center mb-4">
           <h4 class="mb-0"><i class="fa fa-clone me-2"></i>Duplicate Files</h4>
-          <button class="btn btn-outline-warning btn-sm">
-            <i class="fa fa-trash me-1"></i>Clean Duplicates
+          <button class="btn btn-outline-warning btn-sm" onclick="loadDuplicates()">
+            <i class="fa fa-refresh me-1"></i>Refresh
           </button>
         </div>
+        
+        <div class="alert alert-info mb-3">
+          <i class="fa fa-info-circle me-2"></i>
+          <strong>How it works:</strong> AI automatically detects duplicates using 3 methods: 1) <strong>Exact duplicates</strong> (same content), 2) <strong>Similar names</strong> (like "file.txt" and "file_copy.txt"), 3) <strong>Same size</strong> (potential duplicates). Click preview to check files before deleting.
+        </div>
+        
         <table id="dupsTable" class="table table-striped" style="width:100%">
           <thead>
             <tr>
-              <th>Group Size</th>
-              <th>Files</th>
+              <th>Detection Type & Confidence</th>
+              <th>Duplicate Files</th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -167,10 +187,16 @@
       <div id="smartPanel" class="panel d-none">
         <div class="d-flex justify-content-between align-items-center mb-4">
           <h4 class="mb-0"><i class="fa fa-magic me-2"></i>Smart Folder Suggestions</h4>
-          <button class="btn btn-outline-primary btn-sm">
+          <button class="btn btn-outline-primary btn-sm" onclick="analyzeImages()">
             <i class="fa fa-refresh me-1"></i>Analyze Images
           </button>
         </div>
+        
+        <div class="alert alert-info mb-3">
+          <i class="fa fa-info-circle me-2"></i>
+          <strong>How it works:</strong> AI analyzes your images using computer vision to suggest smart folders like "Nature", "Documents", "Screenshots", etc. Upload images and click "Analyze Images" to get intelligent folder suggestions based on content.
+        </div>
+        
         <div class="row" id="smartCards">
           <div class="col-12">
             <div class="alert alert-info">
@@ -186,13 +212,18 @@
         <div class="d-flex justify-content-between align-items-center mb-4">
           <h4 class="mb-0"><i class="fa fa-tasks me-2"></i>Batch Operations</h4>
           <div>
-            <button class="btn btn-outline-danger btn-sm me-2">
+            <button class="btn btn-outline-danger btn-sm me-2" onclick="deleteSelectedFiles()">
               <i class="fa fa-trash me-1"></i>Delete Selected
             </button>
-            <button class="btn btn-outline-primary btn-sm">
+            <button class="btn btn-outline-primary btn-sm" onclick="moveSelectedToFolder()">
               <i class="fa fa-folder me-1"></i>Move to Folder
             </button>
           </div>
+        </div>
+        
+        <div class="alert alert-info mb-3">
+          <i class="fa fa-info-circle me-2"></i>
+          <strong>How it works:</strong> Select multiple files from search results using checkboxes, then use batch operations to delete or move them together. Perfect for cleaning up duplicates or organizing files in bulk.
         </div>
         <div id="batchList" class="row g-3">
           <div class="col-12">
@@ -208,32 +239,56 @@
       <div id="convertPanel" class="panel d-none">
         <div class="d-flex justify-content-between align-items-center mb-4">
           <h4 class="mb-0"><i class="fa fa-file-export me-2"></i>File Conversions</h4>
-          <span class="badge bg-success">Ready</span>
-        </div>
-        
-        <div class="row g-3 mb-4">
-          <div class="col-md-6">
-            <label class="form-label">Select File to Convert</label>
-            <input type="file" id="convertInput" class="form-control">
-          </div>
-          <div class="col-md-3">
-            <label class="form-label">Output Format</label>
-            <select id="convertFormat" class="form-select">
-              <option value="pdf">PDF</option>
-              <option value="docx">DOCX</option>
-              <option value="pptx">PPTX</option>
-              <option value="xlsx">XLSX</option>
-            </select>
-          </div>
-          <div class="col-md-3">
-            <label class="form-label">&nbsp;</label>
-            <button id="convertBtn" class="btn btn-success w-100">
-              <i class="fa fa-magic me-1"></i>Convert
+          <div>
+            <button id="refreshConversionsBtn" class="btn btn-outline-primary btn-sm me-2">
+              <i class="fa fa-refresh me-1"></i>Refresh
             </button>
+            <span class="badge bg-success">Ready</span>
           </div>
         </div>
         
+        <!-- Conversion Form -->
+        <div class="conversion-form mb-4">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label"><i class="fa fa-upload me-1"></i>Select File to Convert</label>
+              <input type="file" id="convertInput" class="form-control">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label"><i class="fa fa-cogs me-1"></i>Output Format</label>
+              <select id="convertFormat" class="form-select">
+                <option value="pdf">📄 PDF</option>
+                <option value="docx">📝 DOCX</option>
+                <option value="pptx">📊 PPTX</option>
+                <option value="xlsx">📈 XLSX</option>
+                <option value="txt">📄 TXT</option>
+                <option value="html">🌐 HTML</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">&nbsp;</label>
+              <button id="convertBtn" class="btn btn-gradient w-100">
+                <i class="fa fa-magic me-1"></i>Convert
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Conversion Output -->
         <div id="convertOutput" class="mt-3"></div>
+        
+        <!-- Conversion History -->
+        <div class="conversion-history mt-4">
+          <h5 class="mb-3"><i class="fa fa-history me-2"></i>Conversion History</h5>
+          <div id="conversionHistory" class="row g-3">
+            <div class="col-12">
+              <div class="alert alert-info">
+                <i class="fa fa-info-circle me-2"></i>
+                No conversions yet. Upload a file and convert it to see your history here.
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </main>
   </div>

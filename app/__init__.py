@@ -23,6 +23,10 @@ def create_app() -> Flask:
         # Seed users if not present
         if not User.query.filter_by(username="admin").first():
             User.create_default_users()
+        
+        # Initialize search index after database is ready
+        from .blueprints.api import rebuild_search_index
+        rebuild_search_index()
 
     # Register blueprints
     from .blueprints.auth import auth_bp

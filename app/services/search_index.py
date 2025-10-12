@@ -131,6 +131,45 @@ class SearchIndex:
         results.sort(key=lambda x: x.get("score", 0), reverse=True)
         return results
 
+    def rebuild_index_from_database(self, file_metadata_list) -> None:
+        """Rebuild the search index from existing file metadata"""
+        # Clear existing index
+        self.filename_trie = Trie()
+        self.content_trie = Trie()
+        self.doc_store = {}
+        self.word_frequency = {}
+        
+        # Re-index all files
+        for file_meta in file_metadata_list:
+            try:
+                # Try to extract text content for indexing
+                from pathlib import Path
+                file_path = Path(file_meta.rel_path)
+                if file_path.exists() and file_path.stat().st_size < 1024 * 1024:  # Only for files < 1MB
+                    try:
+                        from ..services.extract import extract_text_from_file
+                        content = extract_text_from_file(file_path)
+                    except Exception:
+                        content = ""
+                else:
+                    content = ""
+                
+                # Index the document
+                self.index_document(
+                    doc_id=str(file_meta.id),
+                    filename=file_meta.filename,
+                    content=content
+                )
+            except Exception as e:
+                # If individual file fails, continue with others
+                print(f"Failed to index file {file_meta.filename}: {e}")
+                # Still index filename even if content extraction fails
+                self.index_document(
+                    doc_id=str(file_meta.id),
+                    filename=file_meta.filename,
+                    content=""
+                )
+
     def _calculate_relevance_score(self, query: str, doc_data: Dict[str, str]) -> float:
         """Calculate relevance score based on multiple factors"""
         score = 0.0

@@ -168,6 +168,42 @@
     });
   }
 
+  // Rebuild Search Index Button
+  const rebuildIndexBtn = document.getElementById('rebuildIndexBtn');
+  if (rebuildIndexBtn) {
+    rebuildIndexBtn.addEventListener('click', () => {
+      rebuildIndexBtn.disabled = true;
+      rebuildIndexBtn.innerHTML = '<i class="fa fa-spinner fa-spin me-1"></i>Rebuilding...';
+      
+      fetch('/api/rebuild_index', { method: 'POST' })
+        .then(r => r.json())
+        .then(result => {
+          if (result.status === 'success') {
+            Swal.fire({
+              title: 'Success!',
+              text: 'Search index has been rebuilt successfully',
+              icon: 'success',
+              timer: 2000,
+              showConfirmButton: false
+            });
+          } else {
+            throw new Error(result.message);
+          }
+        })
+        .catch(err => {
+          Swal.fire({
+            title: 'Error',
+            text: 'Failed to rebuild search index: ' + err.message,
+            icon: 'error'
+          });
+        })
+        .finally(() => {
+          rebuildIndexBtn.disabled = false;
+          rebuildIndexBtn.innerHTML = '<i class="fa fa-refresh me-1"></i>Rebuild Search Index';
+        });
+    });
+  }
+
   // Enhanced Search with real-time results
   const searchBtn = document.getElementById('searchBtn');
   const searchInput = document.getElementById('searchInput');
@@ -177,6 +213,18 @@
     if (!query.trim()) {
       results.innerHTML = '<div class="col-12"><div class="alert alert-info"><i class="fa fa-info-circle me-2"></i>Enter a search term to find files</div></div>';
       return;
+    }
+    
+    // Show search panel when performing search
+    const searchPanel = document.getElementById('searchPanel');
+    if (searchPanel) {
+      searchPanel.classList.remove('d-none');
+      // Hide other panels
+      document.querySelectorAll('.panel').forEach(panel => {
+        if (panel.id !== 'searchPanel') {
+          panel.classList.add('d-none');
+        }
+      });
     }
     
     searchBtn.disabled = true;
@@ -193,7 +241,16 @@
     `;
     
     fetch('/api/search?q=' + encodeURIComponent(query) + '&fuzzy=true')
-      .then(r=>r.json())
+      .then(r => {
+        if (!r.ok) {
+          throw new Error(`HTTP ${r.status}: ${r.statusText}`);
+        }
+        const contentType = r.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+          throw new Error('Server returned non-JSON response');
+        }
+        return r.json();
+      })
       .then(items=>{
         results.innerHTML = '';
         if (items.length === 0) {
@@ -250,16 +307,34 @@
                   </p>
                 </div>
                 <div class="card-footer bg-transparent">
-                  <div class="d-flex gap-2">
-                    <a class="btn btn-primary btn-sm flex-fill" href="/api/download/${item.id}">
-                      <i class="fa fa-download me-1"></i>Download
+                  <div class="d-flex gap-1 flex-wrap">
+                    <a class="btn btn-primary btn-sm" href="/api/download/${item.id}" title="Download">
+                      <i class="fa fa-download"></i>
                     </a>
-                    <button class="btn btn-outline-info btn-sm" onclick="previewFile('${item.id}')">
+                    <button class="btn btn-outline-info btn-sm file-preview-btn" data-file-id="${item.id}" title="Preview">
                       <i class="fa fa-eye"></i>
+                    </button>
+                    <button class="btn btn-outline-success btn-sm file-view-btn" data-file-id="${item.id}" title="View">
+                      <i class="fa fa-external-link-alt"></i>
+                    </button>
+                    <button class="btn btn-outline-warning btn-sm file-edit-btn" data-file-id="${item.id}" title="Edit">
+                      <i class="fa fa-edit"></i>
+                    </button>
+                    <button class="btn btn-outline-secondary btn-sm file-share-btn" data-file-id="${item.id}" title="Share">
+                      <i class="fa fa-share"></i>
+                    </button>
+                    <button class="btn btn-outline-dark btn-sm file-copy-btn" data-file-id="${item.id}" title="Copy Link">
+                      <i class="fa fa-link"></i>
                     </button>
                   </div>
                 </div>
               </div>`;
+            
+            // Ensure animation completes and card becomes visible
+            const card = col.querySelector('.search-result-card');
+            setTimeout(() => {
+              card.classList.add('animation-complete');
+            }, (index * 100) + 500); // After animation completes
             results.appendChild(col);
           });
           
@@ -271,6 +346,57 @@
               } else {
                 removeSelectedFile(this.value);
               }
+            });
+          });
+          
+          // Add event listeners for file operation buttons
+          results.querySelectorAll('.file-preview-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+              e.preventDefault();
+              e.stopPropagation();
+              const fileId = this.getAttribute('data-file-id');
+              console.log('Preview button clicked for file ID:', fileId);
+              previewFile(fileId);
+            });
+          });
+          
+          results.querySelectorAll('.file-view-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+              e.preventDefault();
+              e.stopPropagation();
+              const fileId = this.getAttribute('data-file-id');
+              console.log('View button clicked for file ID:', fileId);
+              viewFile(fileId);
+            });
+          });
+          
+          results.querySelectorAll('.file-edit-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+              e.preventDefault();
+              e.stopPropagation();
+              const fileId = this.getAttribute('data-file-id');
+              console.log('Edit button clicked for file ID:', fileId);
+              editFile(fileId);
+            });
+          });
+          
+          results.querySelectorAll('.file-share-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+              e.preventDefault();
+              e.stopPropagation();
+              const fileId = this.getAttribute('data-file-id');
+              console.log('Share button clicked for file ID:', fileId);
+              shareFile(fileId);
+            });
+          });
+          
+          results.querySelectorAll('.file-copy-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+              e.preventDefault();
+              e.stopPropagation();
+              const fileId = this.getAttribute('data-file-id');
+              console.log('Copy button clicked for file ID:', fileId);
+              copyFileLink(fileId);
             });
           });
         }
@@ -320,12 +446,320 @@
   }
 
   function previewFile(fileId) {
-    // Placeholder for file preview functionality
+    console.log('Preview file called with ID:', fileId);
+    
+    // Show loading
     Swal.fire({
-      title: 'File Preview',
-      text: 'File preview functionality will be implemented here',
-      icon: 'info'
+      title: 'Loading...',
+      text: 'Please wait while we load the file preview',
+      allowOutsideClick: false,
+      didOpen: () => {
+        Swal.showLoading();
+      }
     });
+    
+    fetch(`/api/preview/${fileId}`)
+      .then(r => {
+        if (!r.ok) {
+          throw new Error(`HTTP ${r.status}: ${r.statusText}`);
+        }
+        return r.json();
+      })
+      .then(data => {
+        if (data.error) {
+          Swal.fire('Error', data.error, 'error');
+          return;
+        }
+        
+        // Show file preview in modal
+        Swal.fire({
+          title: `Preview: ${data.filename}`,
+          html: `
+            <div class="text-start">
+              <p><strong>Size:</strong> ${(data.size / 1024).toFixed(2)} KB</p>
+              <p><strong>Type:</strong> ${data.mime_type || 'Unknown'}</p>
+              <hr>
+              <div style="max-height: 400px; overflow-y: auto; background: #f8f9fa; padding: 1rem; border-radius: 8px;">
+                <pre style="white-space: pre-wrap; margin: 0;">${data.content || 'No preview available'}</pre>
+              </div>
+            </div>
+          `,
+          width: '80%',
+          showCancelButton: true,
+          confirmButtonText: 'Download',
+          cancelButtonText: 'Close'
+        }).then((result) => {
+          if (result.isConfirmed) {
+            window.open(`/api/download/${fileId}`, '_blank');
+          }
+        });
+      })
+      .catch(err => {
+        console.error('Preview error:', err);
+        Swal.fire('Error', 'Failed to preview file: ' + err.message, 'error');
+      });
+  }
+
+  function viewFile(fileId) {
+    console.log('View file called with ID:', fileId);
+    try {
+      // Open file in new tab for viewing
+      const viewUrl = `/api/view/${fileId}`;
+      window.open(viewUrl, '_blank');
+    } catch (err) {
+      console.error('View file error:', err);
+      Swal.fire('Error', 'Failed to open file for viewing: ' + err.message, 'error');
+    }
+  }
+
+  function editFile(fileId) {
+    console.log('Edit file called with ID:', fileId);
+    
+    // Show loading
+    Swal.fire({
+      title: 'Loading...',
+      text: 'Please wait while we load the file for editing',
+      allowOutsideClick: false,
+      didOpen: () => {
+        Swal.showLoading();
+      }
+    });
+    
+    fetch(`/api/preview/${fileId}`)
+      .then(r => {
+        if (!r.ok) {
+          throw new Error(`HTTP ${r.status}: ${r.statusText}`);
+        }
+        return r.json();
+      })
+      .then(data => {
+        if (data.error) {
+          Swal.fire('Error', data.error, 'error');
+          return;
+        }
+        
+        // Check if file is editable
+        const editableExtensions = ['.txt', '.md', '.csv', '.json', '.xml', '.html', '.css', '.js', '.py', '.java', '.cpp', '.c', '.h'];
+        const isEditable = editableExtensions.some(ext => data.filename.toLowerCase().endsWith(ext));
+        
+        if (!isEditable) {
+          Swal.fire('Error', 'This file type cannot be edited. Only text files (.txt, .md, .csv, .json, .html, .css, .js, .py, etc.) can be edited.', 'error');
+          return;
+        }
+        
+        // Show edit modal
+        Swal.fire({
+          title: `Edit: ${data.filename}`,
+          html: `
+            <div class="text-start">
+              <textarea id="fileContent" style="width: 100%; height: 400px; font-family: monospace; border: 1px solid #ddd; border-radius: 4px; padding: 10px;">${data.content || ''}</textarea>
+            </div>
+          `,
+          width: '90%',
+          showCancelButton: true,
+          confirmButtonText: 'Save',
+          cancelButtonText: 'Cancel',
+          preConfirm: () => {
+            const content = document.getElementById('fileContent').value;
+            return { content: content };
+          }
+        }).then((result) => {
+          if (result.isConfirmed) {
+            // Show saving indicator
+            Swal.fire({
+              title: 'Saving...',
+              text: 'Please wait while we save your changes',
+              allowOutsideClick: false,
+              didOpen: () => {
+                Swal.showLoading();
+              }
+            });
+            
+            // Save file
+            fetch(`/api/edit/${fileId}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ content: result.value.content })
+            })
+            .then(r => {
+              if (!r.ok) {
+                throw new Error(`HTTP ${r.status}: ${r.statusText}`);
+              }
+              return r.json();
+            })
+            .then(response => {
+              if (response.status === 'success') {
+                Swal.fire('Success', 'File updated successfully', 'success');
+                // Refresh search results
+                const searchInput = document.getElementById('searchInput');
+                if (searchInput && searchInput.value.trim()) {
+                  performSearch(searchInput.value.trim());
+                }
+              } else {
+                Swal.fire('Error', response.error || 'Failed to save file', 'error');
+              }
+            })
+            .catch(err => {
+              console.error('Save error:', err);
+              Swal.fire('Error', 'Failed to save file: ' + err.message, 'error');
+            });
+          }
+        });
+      })
+      .catch(err => {
+        console.error('Edit error:', err);
+        Swal.fire('Error', 'Failed to load file for editing: ' + err.message, 'error');
+      });
+  }
+
+  function shareFile(fileId) {
+    console.log('Share file called with ID:', fileId);
+    
+    // Show loading
+    Swal.fire({
+      title: 'Generating Share Link...',
+      text: 'Please wait while we create a shareable link',
+      allowOutsideClick: false,
+      didOpen: () => {
+        Swal.showLoading();
+      }
+    });
+    
+    fetch(`/api/share/${fileId}`)
+      .then(r => {
+        if (!r.ok) {
+          throw new Error(`HTTP ${r.status}: ${r.statusText}`);
+        }
+        return r.json();
+      })
+      .then(data => {
+        if (data.error) {
+          Swal.fire('Error', data.error, 'error');
+          return;
+        }
+        
+        // Show share options
+        Swal.fire({
+          title: `Share: ${data.filename}`,
+          html: `
+            <div class="text-start">
+              <p><strong>Share Link:</strong></p>
+              <div class="input-group mb-3">
+                <input type="text" id="shareUrl" class="form-control" value="${data.share_url}" readonly>
+                <button class="btn btn-outline-secondary" onclick="copyToClipboard('shareUrl')">
+                  <i class="fa fa-copy"></i>
+                </button>
+              </div>
+              <p class="text-muted small">Link expires in: ${data.expires_in}</p>
+              <hr>
+              <div class="d-flex gap-2 justify-content-center flex-wrap">
+                <button class="btn btn-primary btn-sm" onclick="shareToSocial('${data.share_url}', '${data.filename}', 'facebook')">
+                  <i class="fab fa-facebook"></i> Facebook
+                </button>
+                <button class="btn btn-info btn-sm" onclick="shareToSocial('${data.share_url}', '${data.filename}', 'twitter')">
+                  <i class="fab fa-twitter"></i> Twitter
+                </button>
+                <button class="btn btn-success btn-sm" onclick="shareToSocial('${data.share_url}', '${data.filename}', 'whatsapp')">
+                  <i class="fab fa-whatsapp"></i> WhatsApp
+                </button>
+                <button class="btn btn-danger btn-sm" onclick="shareToSocial('${data.share_url}', '${data.filename}', 'email')">
+                  <i class="fa fa-envelope"></i> Email
+                </button>
+              </div>
+            </div>
+          `,
+          width: '600px',
+          showCancelButton: true,
+          confirmButtonText: 'Close',
+          cancelButtonText: 'Cancel'
+        });
+      })
+      .catch(err => {
+        console.error('Share error:', err);
+        Swal.fire('Error', 'Failed to generate share link: ' + err.message, 'error');
+      });
+  }
+
+  function copyFileLink(fileId) {
+    console.log('Copy file link called with ID:', fileId);
+    try {
+      const fileUrl = `${window.location.origin}/api/download/${fileId}`;
+      copyToClipboard('', fileUrl);
+      Swal.fire({
+        title: 'Link Copied!',
+        text: 'File download link copied to clipboard',
+        icon: 'success',
+        timer: 2000,
+        showConfirmButton: false
+      });
+    } catch (err) {
+      console.error('Copy link error:', err);
+      Swal.fire('Error', 'Failed to copy link: ' + err.message, 'error');
+    }
+  }
+
+  function copyToClipboard(elementId, text) {
+    try {
+      if (elementId) {
+        const element = document.getElementById(elementId);
+        if (element) {
+          element.select();
+          document.execCommand('copy');
+        }
+      } else if (text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text);
+        } else {
+          // Fallback for older browsers
+          const textArea = document.createElement('textarea');
+          textArea.value = text;
+          textArea.style.position = 'fixed';
+          textArea.style.left = '-999999px';
+          textArea.style.top = '-999999px';
+          document.body.appendChild(textArea);
+          textArea.focus();
+          textArea.select();
+          document.execCommand('copy');
+          document.body.removeChild(textArea);
+        }
+      }
+    } catch (err) {
+      console.error('Copy to clipboard error:', err);
+      throw err;
+    }
+  }
+
+  function shareToSocial(url, filename, platform) {
+    console.log('Share to social called:', { url, filename, platform });
+    try {
+      const text = `Check out this file: ${filename}`;
+      let shareUrl = '';
+      
+      switch (platform) {
+        case 'facebook':
+          shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+          break;
+        case 'twitter':
+          shareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+          break;
+        case 'whatsapp':
+          shareUrl = `https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}`;
+          break;
+        case 'email':
+          shareUrl = `mailto:?subject=${encodeURIComponent(filename)}&body=${encodeURIComponent(text + '\\n' + url)}`;
+          break;
+        default:
+          console.error('Unknown platform:', platform);
+          return;
+      }
+      
+      if (shareUrl) {
+        window.open(shareUrl, '_blank', 'width=600,height=400');
+      }
+    } catch (err) {
+      console.error('Share to social error:', err);
+      Swal.fire('Error', 'Failed to share to social media: ' + err.message, 'error');
+    }
   }
 
   if (searchBtn && searchInput) {
@@ -359,33 +793,121 @@
     });
   }
 
-  // Enhanced Duplicates table
+  // Enhanced Duplicates Panel with AI Detection
   const dupsTableEl = document.getElementById('dupsTable');
   if (dupsTableEl){
+    loadDuplicates();
+  }
+  
+  function loadDuplicates() {
     fetch('/api/duplicates')
-      .then(r=>r.json())
-      .then(groups=>{
+      .then(r => r.json())
+      .then(duplicates => {
         const tbody = dupsTableEl.querySelector('tbody');
-        if (groups.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="2" class="text-center text-muted">No duplicates found</td></tr>';
-        } else {
-          groups.forEach(group=>{
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-              <td><span class="badge bg-warning">${group.length} files</span></td>
-              <td>${group.map(g=>`<span class="badge bg-secondary me-1">${g.filename}</span>`).join('')}</td>`;
-            tbody.appendChild(tr);
-          });
-          $(dupsTableEl).DataTable({
-            responsive: true,
-            pageLength: 10
-          });
+        tbody.innerHTML = '';
+        
+        if (duplicates.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="2" class="text-center text-muted">
+                <i class="fa fa-check-circle me-2"></i>
+                No duplicate files found! Your files are well organized.
+              </td>
+            </tr>
+          `;
+          return;
         }
+        
+        duplicates.forEach((group, index) => {
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>
+              <div class="d-flex align-items-center">
+                <span class="badge ${getDuplicateBadgeClass(group.type)} me-2">
+                  ${group.confidence}%
+                </span>
+                <div>
+                  <strong>${group.files.length} files</strong><br>
+                  <small class="text-muted">${group.reason}</small>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div class="duplicate-files">
+                ${group.files.map(file => `
+                  <div class="duplicate-file-item d-flex align-items-center justify-content-between mb-2 p-2 border rounded">
+                    <div class="d-flex align-items-center">
+                      <i class="fa ${getFileIcon(file.name)} me-2"></i>
+                      <div>
+                        <div class="fw-bold">${file.name}</div>
+                        <small class="text-muted">${(file.size / 1024).toFixed(1)} KB</small>
+                      </div>
+                    </div>
+                    <div class="duplicate-actions">
+                      <button class="btn btn-sm btn-outline-primary me-1" onclick="previewFile(${file.id})" title="Preview">
+                        <i class="fa fa-eye"></i>
+                      </button>
+                      <button class="btn btn-sm btn-outline-danger" onclick="deleteDuplicateFile(${file.id}, ${index})" title="Delete">
+                        <i class="fa fa-trash"></i>
+                      </button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </td>
+          `;
+          tbody.appendChild(row);
+        });
       })
-      .catch(err=>{
+      .catch(err => {
+        console.error('Failed to load duplicates:', err);
         const tbody = dupsTableEl.querySelector('tbody');
-        tbody.innerHTML = '<tr><td colspan="2" class="text-center text-danger">Error loading duplicates</td></tr>';
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="2" class="text-center text-danger">
+              <i class="fa fa-exclamation-triangle me-2"></i>
+              Failed to load duplicates: ${err.message}
+            </td>
+          </tr>
+        `;
       });
+  }
+  
+  function getDuplicateBadgeClass(type) {
+    switch(type) {
+      case 'exact': return 'bg-danger';
+      case 'similar_name': return 'bg-warning';
+      case 'same_size': return 'bg-info';
+      default: return 'bg-secondary';
+    }
+  }
+  
+  function deleteDuplicateFile(fileId, groupIndex) {
+    Swal.fire({
+      title: 'Delete Duplicate File?',
+      text: 'This action cannot be undone!',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, delete it!',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#d33'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        fetch(`/api/delete/${fileId}`, { method: 'DELETE' })
+          .then(r => r.json())
+          .then(data => {
+            if (data.status === 'success') {
+              Swal.fire('Deleted!', 'The duplicate file has been deleted.', 'success');
+              loadDuplicates(); // Refresh the list
+            } else {
+              Swal.fire('Error', data.error || 'Failed to delete file', 'error');
+            }
+          })
+          .catch(err => {
+            Swal.fire('Error', 'Failed to delete file: ' + err.message, 'error');
+          });
+      }
+    });
   }
 
   // Smart suggestions
@@ -645,7 +1167,16 @@
         smartCards.innerHTML = '<div class="col-12"><div class="alert alert-info"><i class="fa fa-spinner fa-spin me-2"></i>Analyzing images...</div></div>';
         
         fetch('/api/smart_suggestions')
-          .then(r => r.json())
+          .then(r => {
+            if (!r.ok) {
+              throw new Error(`HTTP ${r.status}: ${r.statusText}`);
+            }
+            const contentType = r.headers.get('content-type');
+            if (!contentType || !contentType.includes('application/json')) {
+              throw new Error('Server returned non-JSON response');
+            }
+            return r.json();
+          })
           .then(suggestions => {
             if (suggestions.length === 0) {
               smartCards.innerHTML = '<div class="col-12"><div class="alert alert-info">No images found to analyze</div></div>';
@@ -667,6 +1198,7 @@
             }
           })
           .catch(err => {
+            console.error('Image analysis error:', err);
             smartCards.innerHTML = '<div class="col-12"><div class="alert alert-danger">Error analyzing images: ' + err.message + '</div></div>';
           });
       }
@@ -804,41 +1336,66 @@
           throw new Error(err.error || 'Conversion failed');
         });
       }
-      return response.blob();
+      return response.json();
     })
-    .then(blob => {
-      // Create download link
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${file.name.split('.')[0]}.${format}`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-      
-      // Show success message
-      convertOutput.innerHTML = `
-        <div class="alert alert-success">
-          <div class="d-flex align-items-center">
-            <i class="fa fa-check-circle me-2"></i>
-            <div>
-              <strong>Conversion Successful!</strong><br>
-              <small>File has been converted and downloaded as ${file.name.split('.')[0]}.${format}</small>
+    .then(data => {
+      if (data.status === 'success') {
+        // Show success message with options
+        convertOutput.innerHTML = `
+          <div class="alert alert-success">
+            <div class="d-flex align-items-center">
+              <i class="fa fa-check-circle me-2"></i>
+              <div>
+                <strong>Conversion Successful!</strong><br>
+                <small>${data.original_filename} → ${data.converted_filename}</small>
+              </div>
             </div>
           </div>
-        </div>
-      `;
-      
-      // Show success notification
-      Swal.fire({
-        title: 'Success!',
-        text: `File converted to ${format.toUpperCase()} successfully!`,
-        icon: 'success',
-        confirmButtonColor: '#667eea',
-        timer: 3000,
-        timerProgressBar: true
-      });
+        `;
+        
+        // Show success modal with options
+        Swal.fire({
+          title: 'Conversion Complete!',
+          html: `
+            <div class="text-start">
+              <div class="conversion-result mb-3">
+                <div class="d-flex align-items-center mb-2">
+                  <i class="fa fa-file me-2 text-muted"></i>
+                  <span><strong>Original:</strong> ${data.original_filename}</span>
+                </div>
+                <div class="d-flex align-items-center mb-2">
+                  <i class="fa fa-arrow-down me-2 text-success"></i>
+                  <span><strong>Converted:</strong> ${data.converted_filename}</span>
+                </div>
+              </div>
+              <hr>
+              <div class="d-flex gap-2 justify-content-center">
+                <button class="btn btn-primary btn-sm" onclick="downloadConvertedFile('${data.download_url}')">
+                  <i class="fa fa-download me-1"></i>Download
+                </button>
+                <button class="btn btn-success btn-sm" onclick="loadConversionHistory()">
+                  <i class="fa fa-history me-1"></i>View History
+                </button>
+              </div>
+            </div>
+          `,
+          icon: 'success',
+          showCancelButton: true,
+          confirmButtonText: 'Close',
+          cancelButtonText: 'Convert Another',
+          confirmButtonColor: '#667eea'
+        }).then((result) => {
+          if (result.dismiss === Swal.DismissReason.cancel) {
+            // Clear form for next conversion
+            convertInput.value = '';
+            convertOutput.innerHTML = '';
+          }
+          // Refresh conversion history
+          loadConversionHistory();
+        });
+      } else {
+        throw new Error(data.error || 'Conversion failed');
+      }
     })
     .catch(err => {
       convertOutput.innerHTML = `
@@ -863,6 +1420,546 @@
     .finally(() => {
       convertBtn.disabled = false;
       convertBtn.innerHTML = '<i class="fa fa-magic me-1"></i>Convert';
+    });
+  }
+
+  // Conversion History Functions
+  function loadConversionHistory() {
+    const historyContainer = document.getElementById('conversionHistory');
+    if (!historyContainer) return;
+    
+    fetch('/api/conversion_history')
+      .then(r => r.json())
+      .then(history => {
+        if (history.length === 0) {
+          historyContainer.innerHTML = `
+            <div class="col-12">
+              <div class="alert alert-info">
+                <i class="fa fa-info-circle me-2"></i>
+                No conversions yet. Upload a file and convert it to see your history here.
+              </div>
+            </div>
+          `;
+          return;
+        }
+        
+        historyContainer.innerHTML = '';
+        history.forEach(conv => {
+          const col = document.createElement('div');
+          col.className = 'col-md-6 col-lg-4';
+          col.innerHTML = `
+            <div class="card conversion-card h-100">
+              <div class="card-body">
+                <div class="d-flex align-items-start mb-3">
+                  <div class="conversion-icon me-3">
+                    <i class="fa fa-file-export text-primary"></i>
+                  </div>
+                  <div class="flex-grow-1">
+                    <h6 class="card-title mb-1">${conv.original_filename}</h6>
+                    <p class="card-text small text-muted mb-2">
+                      <i class="fa fa-arrow-right me-1"></i>
+                      ${conv.converted_filename}
+                    </p>
+                    <div class="conversion-meta">
+                      <span class="badge bg-secondary me-1">${conv.original_format.toUpperCase()}</span>
+                      <span class="badge bg-success me-1">${conv.target_format.toUpperCase()}</span>
+                      <span class="badge bg-info">${(conv.file_size / 1024).toFixed(1)} KB</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="conversion-actions">
+                  <div class="d-flex gap-1 flex-wrap">
+                    <a class="btn btn-primary btn-sm" href="${conv.download_url}" title="Download">
+                      <i class="fa fa-download"></i>
+                    </a>
+                    <button class="btn btn-outline-info btn-sm converted-preview-btn" data-conversion-id="${conv.id}" title="Preview">
+                      <i class="fa fa-eye"></i>
+                    </button>
+                    <button class="btn btn-outline-success btn-sm converted-view-btn" data-conversion-id="${conv.id}" title="View">
+                      <i class="fa fa-external-link-alt"></i>
+                    </button>
+                    <button class="btn btn-outline-warning btn-sm converted-edit-btn" data-conversion-id="${conv.id}" title="Edit">
+                      <i class="fa fa-edit"></i>
+                    </button>
+                    <button class="btn btn-outline-secondary btn-sm converted-share-btn" data-conversion-id="${conv.id}" title="Share">
+                      <i class="fa fa-share"></i>
+                    </button>
+                    <button class="btn btn-outline-dark btn-sm converted-copy-btn" data-conversion-id="${conv.id}" title="Copy Link">
+                      <i class="fa fa-link"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="card-footer bg-transparent">
+                <small class="text-muted">
+                  <i class="fa fa-clock me-1"></i>
+                  ${new Date(conv.created_at).toLocaleString()}
+                </small>
+              </div>
+            </div>
+          `;
+          historyContainer.appendChild(col);
+        });
+        
+        // Add event listeners for conversion history buttons
+        addConversionHistoryEventListeners();
+      })
+      .catch(err => {
+        console.error('Failed to load conversion history:', err);
+        historyContainer.innerHTML = `
+          <div class="col-12">
+            <div class="alert alert-danger">
+              <i class="fa fa-exclamation-triangle me-2"></i>
+              Failed to load conversion history: ${err.message}
+            </div>
+          </div>
+        `;
+      });
+  }
+  
+  function addConversionHistoryEventListeners() {
+    // Preview buttons
+    document.querySelectorAll('.converted-preview-btn').forEach(btn => {
+      btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const conversionId = this.getAttribute('data-conversion-id');
+        previewConvertedFile(conversionId);
+      });
+    });
+    
+    // View buttons
+    document.querySelectorAll('.converted-view-btn').forEach(btn => {
+      btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const conversionId = this.getAttribute('data-conversion-id');
+        viewConvertedFile(conversionId);
+      });
+    });
+    
+    // Edit buttons
+    document.querySelectorAll('.converted-edit-btn').forEach(btn => {
+      btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const conversionId = this.getAttribute('data-conversion-id');
+        editConvertedFile(conversionId);
+      });
+    });
+    
+    // Share buttons
+    document.querySelectorAll('.converted-share-btn').forEach(btn => {
+      btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const conversionId = this.getAttribute('data-conversion-id');
+        shareConvertedFile(conversionId);
+      });
+    });
+    
+    // Copy buttons
+    document.querySelectorAll('.converted-copy-btn').forEach(btn => {
+      btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const conversionId = this.getAttribute('data-conversion-id');
+        copyConvertedFileLink(conversionId);
+      });
+    });
+  }
+  
+  function downloadConvertedFile(downloadUrl) {
+    window.open(downloadUrl, '_blank');
+  }
+  
+  function previewConvertedFile(conversionId) {
+    // For now, we'll use the same preview logic as regular files
+    // In a full implementation, you'd create a specific endpoint for converted files
+    Swal.fire('Info', 'Preview functionality for converted files will be implemented', 'info');
+  }
+  
+  function viewConvertedFile(conversionId) {
+    const viewUrl = `/api/download_conversion/${conversionId}`;
+    window.open(viewUrl, '_blank');
+  }
+  
+  function editConvertedFile(conversionId) {
+    // For now, we'll show a message
+    Swal.fire('Info', 'Edit functionality for converted files will be implemented', 'info');
+  }
+  
+  function shareConvertedFile(conversionId) {
+    const shareUrl = `${window.location.origin}/api/download_conversion/${conversionId}`;
+    const filename = `converted_file_${conversionId}`;
+    
+    Swal.fire({
+      title: 'Share Converted File',
+      html: `
+        <div class="text-start">
+          <p><strong>Share Link:</strong></p>
+          <div class="input-group mb-3">
+            <input type="text" id="convertedShareUrl" class="form-control" value="${shareUrl}" readonly>
+            <button class="btn btn-outline-secondary" onclick="copyToClipboard('convertedShareUrl')">
+              <i class="fa fa-copy"></i>
+            </button>
+          </div>
+          <hr>
+          <div class="d-flex gap-2 justify-content-center flex-wrap">
+            <button class="btn btn-primary btn-sm" onclick="shareToSocial('${shareUrl}', '${filename}', 'facebook')">
+              <i class="fab fa-facebook"></i> Facebook
+            </button>
+            <button class="btn btn-info btn-sm" onclick="shareToSocial('${shareUrl}', '${filename}', 'twitter')">
+              <i class="fab fa-twitter"></i> Twitter
+            </button>
+            <button class="btn btn-success btn-sm" onclick="shareToSocial('${shareUrl}', '${filename}', 'whatsapp')">
+              <i class="fab fa-whatsapp"></i> WhatsApp
+            </button>
+            <button class="btn btn-danger btn-sm" onclick="shareToSocial('${shareUrl}', '${filename}', 'email')">
+              <i class="fa fa-envelope"></i> Email
+            </button>
+          </div>
+        </div>
+      `,
+      width: '600px',
+      showCancelButton: true,
+      confirmButtonText: 'Close',
+      cancelButtonText: 'Cancel'
+    });
+  }
+  
+  function copyConvertedFileLink(conversionId) {
+    const fileUrl = `${window.location.origin}/api/download_conversion/${conversionId}`;
+    copyToClipboard('', fileUrl);
+    Swal.fire({
+      title: 'Link Copied!',
+      text: 'Converted file download link copied to clipboard',
+      icon: 'success',
+      timer: 2000,
+      showConfirmButton: false
+    });
+  }
+
+  // Refresh conversions button
+  const refreshConversionsBtn = document.getElementById('refreshConversionsBtn');
+  if (refreshConversionsBtn) {
+    refreshConversionsBtn.addEventListener('click', () => {
+      loadConversionHistory();
+    });
+  }
+  
+  // Load conversion history when conversions panel is shown
+  const convertPanel = document.getElementById('convertPanel');
+  if (convertPanel) {
+    const observer = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => {
+        if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
+          if (!convertPanel.classList.contains('d-none')) {
+            loadConversionHistory();
+          }
+        }
+      });
+    });
+    observer.observe(convertPanel, { attributes: true });
+  }
+
+  // Auto Categorize Function
+  function autoCategorize() {
+    Swal.fire({
+      title: 'Auto Categorize Files',
+      text: 'This will automatically categorize your files based on their content and type.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, categorize!',
+      cancelButtonText: 'Cancel'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        // Show loading
+        Swal.fire({
+          title: 'Categorizing...',
+          text: 'Please wait while we analyze your files',
+          allowOutsideClick: false,
+          didOpen: () => {
+            Swal.showLoading();
+          }
+        });
+        
+        fetch('/api/categorize', { method: 'POST' })
+          .then(r => r.json())
+          .then(data => {
+            Swal.fire('Success!', 'Files have been automatically categorized.', 'success');
+          })
+          .catch(err => {
+            Swal.fire('Error', 'Failed to categorize files: ' + err.message, 'error');
+          });
+      }
+    });
+  }
+
+  // Analyze Images Function
+  function analyzeImages() {
+    Swal.fire({
+      title: 'Analyze Images',
+      text: 'This will analyze your images using AI to suggest smart folders.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, analyze!',
+      cancelButtonText: 'Cancel'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        // Show loading
+        Swal.fire({
+          title: 'Analyzing Images...',
+          text: 'Please wait while we analyze your images with AI',
+          allowOutsideClick: false,
+          didOpen: () => {
+            Swal.showLoading();
+          }
+        });
+        
+        fetch('/api/smart_suggestions', { method: 'GET' })
+          .then(r => r.json())
+          .then(data => {
+            if (data.error) {
+              Swal.fire('Error', data.error, 'error');
+            } else {
+              Swal.fire('Success!', 'Images analyzed! Check the smart folder suggestions below.', 'success');
+              // Refresh smart cards
+              loadSmartSuggestions();
+            }
+          })
+          .catch(err => {
+            Swal.fire('Error', 'Failed to analyze images: ' + err.message, 'error');
+          });
+      }
+    });
+  }
+
+  // Delete Selected Files Function
+  function deleteSelectedFiles() {
+    const selectedFiles = getSelectedFiles();
+    if (selectedFiles.length === 0) {
+      Swal.fire('No Selection', 'Please select files first by checking the boxes in search results.', 'warning');
+      return;
+    }
+    
+    Swal.fire({
+      title: `Delete ${selectedFiles.length} Files?`,
+      text: 'This action cannot be undone!',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, delete them!',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#d33'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        // Show loading
+        Swal.fire({
+          title: 'Deleting Files...',
+          text: 'Please wait while we delete the selected files',
+          allowOutsideClick: false,
+          didOpen: () => {
+            Swal.showLoading();
+          }
+        });
+        
+        fetch('/api/batch_delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ file_ids: selectedFiles })
+        })
+        .then(r => r.json())
+        .then(data => {
+          Swal.fire('Success!', `${data.deleted_count} files deleted successfully.`, 'success');
+          clearSelection();
+          // Refresh search results if visible
+          const searchInput = document.getElementById('searchInput');
+          if (searchInput && searchInput.value.trim()) {
+            performSearch(searchInput.value.trim());
+          }
+        })
+        .catch(err => {
+          Swal.fire('Error', 'Failed to delete files: ' + err.message, 'error');
+        });
+      }
+    });
+  }
+
+  // Move Selected to Folder Function
+  function moveSelectedToFolder() {
+    const selectedFiles = getSelectedFiles();
+    if (selectedFiles.length === 0) {
+      Swal.fire('No Selection', 'Please select files first by checking the boxes in search results.', 'warning');
+      return;
+    }
+    
+    Swal.fire({
+      title: `Move ${selectedFiles.length} Files`,
+      html: `
+        <div class="text-start">
+          <p>Enter the folder name to move the selected files to:</p>
+          <input type="text" id="folderName" class="form-control" placeholder="e.g., Documents, Images, etc.">
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Move Files',
+      cancelButtonText: 'Cancel',
+      preConfirm: () => {
+        const folderName = document.getElementById('folderName').value;
+        if (!folderName.trim()) {
+          Swal.showValidationMessage('Please enter a folder name');
+          return false;
+        }
+        return { folder_name: folderName.trim() };
+      }
+    }).then((result) => {
+      if (result.isConfirmed) {
+        // Show loading
+        Swal.fire({
+          title: 'Moving Files...',
+          text: 'Please wait while we move the files',
+          allowOutsideClick: false,
+          didOpen: () => {
+            Swal.showLoading();
+          }
+        });
+        
+        fetch('/api/batch_move', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            file_ids: selectedFiles,
+            folder_name: result.value.folder_name
+          })
+        })
+        .then(r => r.json())
+        .then(data => {
+          Swal.fire('Success!', `${data.moved_count} files moved to "${result.value.folder_name}".`, 'success');
+          clearSelection();
+          // Refresh search results if visible
+          const searchInput = document.getElementById('searchInput');
+          if (searchInput && searchInput.value.trim()) {
+            performSearch(searchInput.value.trim());
+          }
+        })
+        .catch(err => {
+          Swal.fire('Error', 'Failed to move files: ' + err.message, 'error');
+        });
+      }
+    });
+  }
+
+  // Load Smart Suggestions Function
+  function loadSmartSuggestions() {
+    const smartCards = document.getElementById('smartCards');
+    if (!smartCards) return;
+    
+    fetch('/api/smart_suggestions')
+      .then(r => r.json())
+      .then(suggestions => {
+        if (suggestions.error) {
+          smartCards.innerHTML = `
+            <div class="col-12">
+              <div class="alert alert-warning">
+                <i class="fa fa-exclamation-triangle me-2"></i>
+                ${suggestions.error}
+              </div>
+            </div>
+          `;
+          return;
+        }
+        
+        if (suggestions.length === 0) {
+          smartCards.innerHTML = `
+            <div class="col-12">
+              <div class="alert alert-info">
+                <i class="fa fa-info-circle me-2"></i>
+                Upload some images to get AI-powered folder suggestions
+              </div>
+            </div>
+          `;
+          return;
+        }
+        
+        smartCards.innerHTML = '';
+        suggestions.forEach(suggestion => {
+          const col = document.createElement('div');
+          col.className = 'col-md-6 col-lg-4 mb-3';
+          col.innerHTML = `
+            <div class="card smart-suggestion-card h-100">
+              <div class="card-body">
+                <h5 class="card-title">
+                  <i class="fa fa-folder me-2 text-primary"></i>
+                  ${suggestion.folder_name}
+                </h5>
+                <p class="card-text">${suggestion.description}</p>
+                <div class="suggestion-files">
+                  <small class="text-muted">Suggested files:</small>
+                  <div class="mt-2">
+                    ${suggestion.files.map(file => `
+                      <span class="badge bg-light text-dark me-1 mb-1">${file}</span>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+              <div class="card-footer bg-transparent">
+                <button class="btn btn-primary btn-sm w-100" onclick="createSmartFolder('${suggestion.folder_name}')">
+                  <i class="fa fa-plus me-1"></i>Create Folder
+                </button>
+              </div>
+            </div>
+          `;
+          smartCards.appendChild(col);
+        });
+      })
+      .catch(err => {
+        console.error('Failed to load smart suggestions:', err);
+        smartCards.innerHTML = `
+          <div class="col-12">
+            <div class="alert alert-danger">
+              <i class="fa fa-exclamation-triangle me-2"></i>
+              Failed to load smart suggestions: ${err.message}
+            </div>
+          </div>
+        `;
+      });
+  }
+
+  // Create Smart Folder Function
+  function createSmartFolder(folderName) {
+    Swal.fire({
+      title: `Create "${folderName}" Folder?`,
+      text: 'This will create a new folder and organize related files into it.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, create it!',
+      cancelButtonText: 'Cancel'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        // Show loading
+        Swal.fire({
+          title: 'Creating Folder...',
+          text: 'Please wait while we create the folder and organize files',
+          allowOutsideClick: false,
+          didOpen: () => {
+            Swal.showLoading();
+          }
+        });
+        
+        fetch('/api/create_smart_folder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ folder_name: folderName })
+        })
+        .then(r => r.json())
+        .then(data => {
+          Swal.fire('Success!', `Folder "${folderName}" created with ${data.moved_files} files organized.`, 'success');
+          loadSmartSuggestions(); // Refresh suggestions
+        })
+        .catch(err => {
+          Swal.fire('Error', 'Failed to create folder: ' + err.message, 'error');
+        });
+      }
     });
   }
 
