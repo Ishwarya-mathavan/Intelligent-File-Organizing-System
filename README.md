@@ -27,33 +27,100 @@ An intelligent file management system that uses AI to automatically organize, ca
 - **Drag & Drop Upload**: Easy file upload with progress tracking
 - **Batch Operations**: Select and process multiple files at once
 
-## 🚀 Quick Start
+## 🚀 Quick Start & Run Guide
+
+Below are the instructions to set up and run the website on both **macOS** and **Windows**.
 
 ### Prerequisites
-- Python 3.8 or higher
-- pip (Python package manager)
+- **Python 3.8 or higher** installed on your system.
+- **pip** (Python package manager).
+- **Tesseract OCR** (optional, required for text extraction from images):
+  - **macOS**: `brew install tesseract`
+  - **Windows**: Download the installer from UB Mannheim, install it, and optionally add it to your system Path or specify `TESSERACT_CMD` in your `.env` file (e.g., `TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe`).
+- **Pandoc** (optional, required for document conversions to/from PDF/DOCX/PPTX/XLSX):
+  - **macOS**: `brew install pandoc`
+  - **Windows**: Install via winget: `winget install pandoc` or download from the Pandoc website.
 
-### Installation
+---
 
-1. **Clone or download the project**
+### macOS & Linux Setup
+
+1. **Open Terminal** and navigate to the project directory:
    ```bash
-   git clone <repository-url>
    cd IFO
    ```
 
-2. **Install dependencies**
+2. **Create a virtual environment**:
    ```bash
+   python3 -m venv venv
+   ```
+
+3. **Activate the virtual environment**:
+   ```bash
+   source venv/bin/activate
+   ```
+
+4. **Install the required packages**:
+   ```bash
+   pip install --upgrade pip
    pip install -r requirements.txt
    ```
 
-3. **Run the application**
+5. **Run the web application**:
    ```bash
    python run.py
    ```
 
-4. **Open your browser**
-   - Go to: http://localhost:5000
-   - Login with: `admin` / `admin123` or `demo` / `demo123`
+6. **Access the website**:
+   - Open your browser and go to: **[http://localhost:5002](http://localhost:5002)**
+   - Default login credentials:
+     - **Admin**: `admin` / `admin123`
+     - **Demo**: `demo` / `demo123`
+
+---
+
+### Windows Setup
+
+1. **Open Command Prompt or PowerShell** and navigate to the project directory:
+   ```cmd
+   cd IFO
+   ```
+
+2. **Create a virtual environment**:
+   ```cmd
+   python -m venv venv
+   ```
+
+3. **Activate the virtual environment**:
+   - **Command Prompt (cmd)**:
+     ```cmd
+     venv\Scripts\activate.bat
+     ```
+   - **PowerShell**:
+     ```powershell
+     venv\Scripts\Activate.ps1
+     ```
+   - **Git Bash**:
+     ```bash
+     source venv/Scripts/activate
+     ```
+
+4. **Install the required packages**:
+   ```cmd
+   python -m pip install --upgrade pip
+   pip install -r requirements.txt
+   ```
+
+5. **Run the web application**:
+   ```cmd
+   python run.py
+   ```
+
+6. **Access the website**:
+   - Open your browser and go to: **[http://localhost:5002](http://localhost:5002)**
+   - Default login credentials:
+     - **Admin**: `admin` / `admin123`
+     - **Demo**: `demo` / `demo123`
 
 ## 🔧 Configuration
 
